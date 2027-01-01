@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>골목예보 · 한시간더</title>
+    <meta name="description" content="밤 9시, 사람은 거리에 있는데 가게 불이 먼저 꺼집니다. 골목예보는 손님의 가고 싶어요와 예약을 골목별로 모아, 사장님이 한 시간 더 열지 정하게 합니다." />
+    <meta property="og:title" content="골목예보 · 한시간더" />
+    <meta property="og:description" content="손님이 먼저 모이면, 골목이 한 시간 더 열립니다." />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <script src="./config.js"></script>
+    <script>if (/[?&]app=(owner|citizen)/.test(location.search)) document.documentElement.classList.add("app");</script>
+    <script>
+      // 인트로를 띄울지는 첫 화면이 그려지기 전에 정한다(늦게 정하면 인트로가 잠깐 보였다가 꺼진다).
+      // 같은 탭에서 한 번만. ?intro=1 은 항상, ?intro=0 은 안 띄움
+      (function () {
+        var q = new URLSearchParams(location.search), h = document.documentElement, show;
+        if (q.get("intro") === "0" || matchMedia("(prefers-reduced-motion: reduce)").matches) show = false;
+        else if (q.get("intro") === "1") show = true;
+        else { try { show = !sessionStorage.getItem("gy-intro"); } catch (e) { show = true; } }
+        if (show) h.classList.add("intro-show", "intro-on");
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="intro" id="intro" hidden>
+      <canvas id="introCity" aria-hidden="true"></canvas>
+      <div class="intro-in">
+        <p class="intro-eyebrow">동네 식당과 밤 손님을 잇는 웹 앱</p>
+        <div class="intro-clock"><span id="introClock">20:00</span></div>
+        <h1 class="intro-title" aria-label="골목예보"><span>골</span><span>목</span><span>예</span><span>보</span></h1>
+        <p class="intro-line"><span>사람은 아직 거리에 있는데,</span> <span><b>가게 불</b>이 먼저 꺼집니다.</span></p>
+        <p class="intro-plus"><b>한 시간 더</b>, 골목을 켭니다</p>
+        <p class="intro-team">골목예보 · 팀 <b>한시간더</b></p>
+      </div>
+      <div class="intro-key p" id="keyP"><i></i><b>파란 빛</b> 거리의 사람</div>
+      <div class="intro-key s" id="keyS"><i></i><b>주황 불</b> 가게 매출</div>
+      <button class="intro-skip glass" id="introSkip" type="button">들어가기</button>
+    </div>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <header class="top glass light" id="top" data-bend="30">
+      <a class="logo" href="#hero"><span class="lamp"></span>골목예보</a>
+      <nav class="nav" id="nav">
+        <a href="#try">써 보기</a>
+        <a href="#alley">문제</a>
+        <a href="#why">원인과 해법</a>
+        <a href="#how">하루 흐름</a>
+        <a href="#calc">계산 근거</a>
+        <a href="#qa">질문</a>
+      </nav>
+      <span class="team">팀 한시간더</span>
+    </header>
+
+    <header class="appbar glass light" id="appbar" hidden>
+      <a class="logo" href="./"><span class="lamp"></span>골목예보</a>
+      <nav class="apptabs" aria-label="앱 바꾸기">
+        <a href="?app=owner" data-app="owner">사장님</a>
+        <a href="?app=citizen" data-app="citizen">시민</a>
+      </nav>
+      <a class="appabout" href="./?intro=0">소개</a>
+    </header>
+
+    <main class="layout">
+      <!-- 밤 무대: 지도는 하나만 두고, 옆 글이 넘어갈 때마다 장면이 바뀐다 -->
+      <div class="stage-col">
+        <section class="stage" id="stage" aria-label="서울의 밤 지도">
+          <div id="map"></div>
+          <div class="beam" id="beam" aria-hidden="true"></div>
+          <div class="sky" id="sky">
+            <svg class="arc" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M4,28 Q50,-18 96,28" /></svg>
+            <button class="moon" id="moon" aria-label="달을 끌어 시간을 바꾸기"><span></span></button>
+            <div class="skyticks glass" data-bend="34"><span>06시</span><span>12시</span><span>18시</span><span>21시</span><span>24시</span><span>06시</span></div>
+          </div>
+          <div class="clock" aria-live="off">
+            <div class="time" id="clockTime">17:00</div>
+            <div class="band"><span class="roll" id="clockWord">저녁</span><span id="clockBand">17~21시 집계</span></div>
+          </div>
+          <div class="caption" id="caption"></div>
+          <div class="meters glass" aria-label="서울 전체 시간당 수준">
+            <div class="meter people"><div class="label"><i></i>거리의 사람<b id="mPeople">100%</b></div><div class="bar"><span id="barPeople"></span></div></div>
+            <div class="meter sales"><div class="label"><i></i>가게 매출<b id="mSales">100%</b></div><div class="bar"><span id="barSales"></span></div></div>
+          </div>
+          <div class="stagectl">
+            <button id="play" class="glass" aria-label="재생/멈춤">멈춤</button>
+            <button id="zoomIn" class="glass" aria-label="확대">＋</button>
+            <button id="zoomOut" class="glass" aria-label="축소">－</button>
+          </div>
+          <input id="scrub" class="sr" type="range" min="6" max="30" step="0.1" value="17" aria-label="시각" />
+          <aside class="card glass light" id="card" data-flat="1" hidden></aside>
+          <div class="maplegend" id="mapLegend" aria-hidden="true"></div>
+          <div class="mapchips" id="mapChips" hidden></div>
+          <button class="mapback" id="mapBack" type="button" hidden>전체 지도로</button>
+        </section>
+      </div>
+
+      <div class="story">
+        <section class="chapter hero" id="hero" data-mode="night">
+          <p class="brand"><span class="lamp"></span><b>골목예보</b><i>·</i><span class="tm">팀 한시간더</span></p>
+          <h1>밤 9시,<br />사람은 거리에 있는데<br />가게 불이 <em>먼저</em> 꺼집니다</h1>
+          <p class="lead">골목예보는 시민의 <b class="c-people">‘가고 싶어요’</b>와 <b class="c-people">예약</b>을 골목별로 모아 사장님께 보여 드려요. 사장님은 그 수요를 보고 오늘 밤 <b class="c-sales">한 시간 더</b> 열지 정해요.</p>
+          <ol class="hero-flow" aria-label="골목예보 흐름">
+            <li><span>시민</span><b>가고 싶어요 · 예약</b></li>
+            <li><span>사장님</span><b>한 시간 더 열기</b></li>
+            <li><span>골목</span><b>5곳이 열면 지도에 켜짐</b></li>
+          </ol>
+          <div class="actions">
+            <a class="btn cta" href="#try">네 단계로 써 보기</a>
+            <a class="btn secondary glass light cta" href="?app=citizen&amp;mock=1&amp;intro=0">시민 앱만 열기</a>
+          </div>
+          <div class="keys"><span><i class="k-p"></i>파란 빛 · 거리의 사람</span><span><i class="k-s"></i>주황 불 · 가게 매출</span><span><i class="k-g"></i>붉은 고리 · 사람에 비해 밤 매출이 적은 상권</span></div>
+        </section>
+
+        <section class="chapter" id="try" data-mode="late">
+          <div class="try-l">
+            <p class="eyebrow"><span class="num">01</span>써 보기</p>
+            <h2>사장님이 열면,<br />손님 예약이 확정돼요</h2>
+            <p class="lead">밤 9시에 닫는 ‘연무장 국밥’에 밤 10시 예약을 걸어 보세요. 예약 한 팀으로 사장님의 남는 돈이 마이너스에서 플러스로 바뀌어요.</p>
+            <ol class="dsteps">
+              <li><b>손님</b><span>밤 10시로 예약하기</span></li>
+              <li><b>사장님</b><span>남는 돈을 보고 열기</span></li>
+              <li><b>골목</b><span>5곳이 열면 지도에 켜져요</span></li>
+              <li><b>손님</b><span>예약이 확정됐는지 보기</span></li>
+            </ol>
+            <p class="try-why" id="tryWhy" role="status" hidden></p>
+            <a class="btn cta try-go" href="?app=citizen&amp;mock=1&amp;intro=0&amp;t=18.3&amp;guide=1&amp;shop=ss-ymj%7C%EC%97%B0%EB%AC%B4%EC%9E%A5%20%EA%B5%AD%EB%B0%A5&amp;reset=1">손님 화면으로 시작</a>
+            <div class="try-b"><button type="button" id="tryReset">처음부터</button><button type="button" id="tryOne">한 시간만 더 열기</button><button type="button" id="tryNo">사장님이 안 열면?</button></div>
+            <p class="try-n" id="tryNote">가게와 예약은 예시예요. 이웃 가게는 체험판이라 자동으로 따라 열어요. 두 화면은 이 브라우저 안에서만 이어지고, 다른 기기로는 전달되지 않아요.</p>
+          </div>
+          <div class="try" id="tryPhones">
+            <figure><figcaption><b>손님 화면</b><a href="?app=citizen&amp;mock=1&amp;intro=0">크게 열기</a></figcaption><div class="frame"><iframe id="fCitizen" title="손님 화면"></iframe></div></figure>
+            <figure><figcaption><b>사장님 화면</b><a href="?app=owner&amp;mock=1&amp;intro=0">크게 열기</a></figcaption><div class="frame"><iframe id="fOwner" title="사장님 화면"></iframe></div></figure>
+          </div>
+        </section>
+
+        <section class="chapter alleych" id="alley" data-mode="night" data-scrub="20,23">
+          <div class="alley-pin">
+            <p class="eyebrow"><span class="num">02</span>문제 · 한 골목의 저녁 8시 → 밤 11시</p>
+            <figure class="alley glass light" id="alleyFig">
+              <div class="alley-view" id="alleyView">
+                <div class="alley-stage">
+                  <img class="plate" src="./art2/base.jpg" alt="성수동 골목 한 블록을 위에서 내려다본 입체 그림. 밤 11시라 가게 대부분이 셔터를 내렸다." />
+                  <div class="lights" id="alleyLights"></div>
+                </div>
+                <div class="alley-clock glass light"><b id="alleyTime">20:00</b><span id="alleyWord">저녁</span></div>
+                <div class="alley-count glass light"><span>문 연 가게</span><b id="alleyOpen">10</b><em>/ 10</em></div>
+              </div>
+              <figcaption><b id="alleyCap">저녁 8시. 가게마다 불이 켜져 있어요.</b></figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="chapter" id="gap" data-mode="night" data-scrub="21,24">
+          <p class="eyebrow"><span class="num">02</span>문제 · 서울 상권 1,577곳, 2025년</p>
+          <h2>밤 9시 이후<br />사람은 저녁의 <span class="c-people" id="hKeepF">94%</span><br />매출은 <span class="c-sales" id="hKeepS">39%</span></h2>
+          <div class="stats" id="stats"></div>
+          <h3 class="x-subh reveal">시민이 겪는 밤</h3>
+          <div class="x-pains">
+            <article class="x-pain glass light reveal"><b>31.4%</b><span>하루 12시간 이상 영업하는 외식업체예요(2025년). 2018년 46.5%에서 줄었어요.</span></article>
+            <article class="x-pain glass light reveal" style="--d:60ms"><b class="c-people">1곳씩</b><span>지도 앱에서는 가게마다 영업시간을 하나씩 확인해야 해요. 오늘 밤 함께 여는 골목을 모아 볼 방법이 마땅치 않아요.</span></article>
+          </div>
+          <p class="x-bridge reveal">그래서 시민은 일찍 집에 가고, 사장님은 밤에 손님이 없다고 느껴요.</p>
+          <h3 class="x-subh reveal">밤 영업이 늘면 누구에게 좋을까요</h3>
+          <ul class="x-gains reveal">
+            <li><b>사장님</b>밤 9시 이후에도 거리 인구는 저녁의 94%예요. 이 가운데 몇 팀이 가게로 들어오는지는 시범 때 세어 볼 계획이에요.</li>
+            <li><b>시민</b>공연과 경기가 끝난 뒤에도 문 연 골목을 지도에서 찾을 수 있어요.</li>
+            <li><b>서울시</b>서울의 밤 9시~자정 매출 비중은 2023년 8.1%에서 2025년 7.6%로 줄었어요. 서울시는 달빛야장 시범 1기 6곳을 열었고, 2027년 예산안에 2기 10곳 105억 원을 올렸어요.</li>
+          </ul>
+        </section>
+
+        <section class="chapter" id="why" data-mode="night" data-scrub="22,23">
+          <p class="eyebrow"><span class="num">03</span>원인과 해법</p>
+          <h2>사장님이<br />일찍 닫는 이유</h2>
+          <div class="whys">
+            <article class="why glass light reveal"><span class="wn">1</span><b>혼자 열면 손님이 잘 안 와요</b><p>옆 가게가 닫으면 골목이 어두워지고, 손님은 불 켜진 골목으로 가요. 서울시 달빛야장 시범에서는 골목 가게들이 함께 밤 영업을 했고, 상권 하루 매출이 시범 직전 같은 요일보다 건대 최대 <b>32%</b>, 사당 최대 20%, 신사 최대 5% 늘었어요.</p><p class="fix"><span>골목예보</span>골목 단위로 열어요. 같은 골목에서 5곳이 열면 시민 지도에 골목이 켜지고 깜짝 쿠폰이 붙어요.</p></article>
+            <article class="why glass light reveal" style="--d:60ms"><span class="wn">2</span><b>오늘 밤 손님이 올지 몰라요</b><p>재료와 아르바이트는 미리 정해야 하는데, 밤 손님은 열어 봐야 알아요.</p><p class="fix"><span>골목예보</span>손님이 올지 미리 보여 드려요. ‘가고 싶어요’ 수, 예약, 서울시 인구 예보를 종합해 오늘 밤 예상 수요를 오후 4시에 사장님께 알려 드려요.</p></article>
+            <article class="why glass light reveal" style="--d:120ms"><span class="wn">3</span><b>5인 이상 가게는 밤 10시부터 인건비가 1.5배예요</b><p>5인 이상 가게는 밤 10시 이후 임금의 50%를 더 줘요. 숙박·음식점업 사장님의 <b>64%</b>가 최저임금이 부담이라고 답했어요.</p><p class="fix"><span>골목예보</span>시간마다 남는 돈을 계산해요. 아르바이트 인원·시급, 밤 10시 뒤 1.5배, 재료비를 넣으면 몇 시까지 열 때 얼마가 남는지 보여 드려요.</p></article>
+          </div>
+          <p class="x-sub reveal">한 가게가 닫으면 골목을 찾는 손님이 줄고, 남은 가게도 닫기 쉬워져요. 골목예보는 첫 고리인 ‘손님이 올지 모름’부터 풀어요.</p>
+          <ol class="x-chain reveal">
+            <li class="hd"><span>지금</span><i></i><span>골목예보</span></li>
+            <li><span class="now">손님이 올지 몰라요<small>사람은 저녁의 94%, 매출은 39%</small></span><i>→</i><span class="fixd">오후 4시에 수요를 봐요<small>가고 싶어요, 예약, 오늘 밤 인구 예보</small></span></li>
+            <li><span class="now">혼자 열면 손님이 적어요<small>달빛야장 때 건대 상권 하루 매출 최대 +32%</small></span><i>→</i><span class="fixd">5곳이 함께 열어요<small>지도에 골목이 켜지고 깜짝 쿠폰이 붙어요</small></span></li>
+            <li><span class="now">밤 10시부터 인건비 1.5배<small>최저임금이 부담인 사장님 64%</small></span><i>→</i><span class="fixd">남는 돈을 확인해요<small>1.5배 인건비까지 넣어 시간별로 계산</small></span></li>
+            <li><span class="now">일찍 닫아요<small>12시간 이상 영업 46.5% → 31.4%</small></span><i>→</i><span class="fixd">한 시간 더 열어요<small>마감 뒤 예약은 10% 할인으로 손님을 먼저 모아요</small></span></li>
+            <li><span class="now">골목이 어두워져요<small>성수 카페거리 밤 매출 비중 3.2%</small></span><i>→</i><span class="fixd">켜진 골목에 손님이 와요<small>시민은 지도에서 문 연 가게를 찾아가요</small></span></li>
+          </ol>
+        </section>
+
+        <section class="chapter" id="how" data-mode="hood">
+          <p class="eyebrow"><span class="num">04</span>골목예보의 하루</p>
+          <h2>손님이 먼저 모이면<br />골목이 <em class="c-sales">한 시간 더</em> 열어요</h2>
+          <ol class="flow">
+            <li class="f-c reveal"><span class="who">낮 · 시민</span><b>골목에 ‘가고 싶어요’, 가게에 예약</b><p>평소 마감 뒤 시간으로 예약하면 10% 할인돼요.</p></li>
+            <li class="f-o reveal" style="--d:60ms"><span class="who">오후 4시 · 사장님</span><b>우리 골목 수요를 보고 몇 시까지 열지 결정</b><p>가고 싶어요 수, 내 가게 예약, 오늘 밤 예상 인구, 시간별 남는 돈을 한 화면에서 봐요.</p></li>
+            <li class="f-c reveal" style="--d:120ms"><span class="who">저녁 7시 · 예약</span><b>확정이나 취소를 알려 드려요</b><p>사장님이 열기로 하면 예약은 바로 확정돼요. 저녁 7시까지 정하지 않은 가게의 예약은 취소되고, 근처 여는 골목을 안내해요.</p></li>
+            <li class="f-a reveal" style="--d:180ms"><span class="who">밤 · 골목</span><b>5곳이 열면 지도에 골목이 켜져요</b><p>켜진 골목에는 깜짝 쿠폰이 붙어요. 지금 붐비는 정도와 근처 공연을 보고 오늘 밤 놀기 좋은 골목도 추천해요.</p></li>
+          </ol>
+          <p class="lead">지도는 성수 연무장길 일대예요. <b class="c-sales">주황 길</b>은 5곳 이상 함께 여는 골목, <b class="c-people">파란 길</b>은 열기로 한 가게가 있는 골목이에요.</p>
+        </section>
+
+        <section class="chapter" id="calc" data-mode="hood">
+          <p class="eyebrow"><span class="num">05</span>계산 근거</p>
+          <h2>예약 한 팀이 평균만큼 쓰면<br />한 시간에 15,800원이 남아요</h2>
+          <div class="calcs">
+            <article class="calc glass light reveal"><span class="ct">오늘 밤 사람 예보</span><p>서울시 실시간 도시데이터의 12시간 인구 예측을 써요. 오늘 밤 예측을 같은 곳의 평소 밤 인구와 견줘 ‘평소 밤보다 +33%’처럼 보여 드려요.</p><p class="ex">2026년 12월 18일 오후 5시 23분에 받은 예보를 그날 밤 기록과 견줬어요. 성수·건대 16개 시각의 평균 오차는 <b>7.4%</b>였어요. 가장 크게 빗나간 때는 성수 자정으로, 예보는 1만 3천 명, 기록은 9천 명대였어요. 하룻밤 두 곳에서 잰 사람 수 오차이고, 매출이 얼마나 맞는지는 아직 재지 못했어요.</p></article>
+            <article class="calc glass light reveal" style="--d:60ms"><span class="ct">걸어오는 손님까지 올 때(추정)</span>
+              <ol>
+                <li><b>평소 밤 매출</b>같은 상권·업종의 밤 9~12시 매출을 점포 수, 일수, 3시간으로 나눠요. 일찍 닫은 가게도 점포 수에 들어가 실제보다 낮게 잡혀요.</li>
+                <li><b>오늘 보정</b>요일, 오늘 인구 예보, 함께 여는 가게 수에 따른 배율을 곱해요. 함께 여는 가게는 한 곳마다 +4%, 5곳이면 +20%로 계산해요. 시연하려고 임의로 정한 값이라 실제 효과는 재 봐야 해요.</li>
+                <li><b>예약 손님</b>예약 인원에 사장님이 고른 한 사람 예상 결제액을 곱하고 10% 할인을 빼요.</li>
+                <li><b>비용</b>재료비(기본 40%), 아르바이트(5인 이상이면 밤 10시부터 1.5배), 전기·가스를 빼요.</li>
+              </ol>
+              <p class="ex">아르바이트 한 명(시급 10,700원), 전기·가스 5,000원, 재료비 40%로 계산하면 할인 없이 받은 매출이 한 시간에 약 <b>2만 6,200원</b>을 넘어야 남는 돈이 생겨요. 성수 한식집 금요일 밤 한 시간 평균 매출은 <b>3.7만 원</b>(추정)이라 이 선을 넘어요.</p></article>
+            <article class="calc glass light reveal" style="--d:120ms"><span class="ct">마감 뒤 예약 10% 할인</span><p>마감 뒤 예약은 사장님이 저녁 7시까지 열기로 하지 않으면 취소돼요. 그래서 손님에게 10%를 할인해요. 가게에는 원래 닫아서 매출이 0원이던 시간이에요.</p>
+              <div class="rcpt" aria-label="예약 한 팀의 남는 돈 계산">
+                <div><span>예약 한 팀 결제<small>성수 한식 밤 결제 1건 평균</small></span><b>63,000원</b></div>
+                <div class="m"><span>마감 뒤 예약 할인 10%</span><b>−6,300원</b></div>
+                <div class="m"><span>재료비 40%<small>할인 전 가격 기준</small></span><b>−25,200원</b></div>
+                <div class="m"><span>아르바이트 한 명 + 전기·가스<small>밤 9~10시 한 시간, 5인 미만 가게. 10,700원 + 5,000원</small></span><b>−15,700원</b></div>
+                <div class="t"><span>남는 돈</span><b>15,800원</b></div>
+              </div>
+              <div class="rcpt">
+                <h4>조건이 다르면</h4>
+                <div><span>2명이 국밥 두 그릇, 수육 한 접시<small>46,000원 결제</small></span><b>7,300원</b></div>
+                <div><span>2명이 1만 5천 원씩<small>30,000원 결제</small></span><b>−700원</b></div>
+                <div><span>5인 이상 가게, 밤 10~11시<small>63,000원 결제, 시급 1.5배(16,050원)</small></span><b>10,450원</b></div>
+              </div>
+              <p class="ex">할인은 마감 뒤 예약에만 붙고, 걸어 들어온 손님은 정가예요. 예약한 손님과 걸어오는 손님은 겹칠 수 있어서 사장님 화면에서도 두 금액을 나눠 보여 드려요. ‘비용을 넘겨요’는 예약한 손님만 세어 알려 드려요. 반값을 깎아 준 그루폰 참여 가게는 32%가 손해를 봤어요. 그래서 골목예보는 10%만 할인해요.</p></article>
+          </div>
+        </section>
+
+        <section class="chapter" id="qa" data-mode="late">
+          <p class="eyebrow"><span class="num">06</span>자주 받는 질문</p>
+          <h2>처음엔 누가 쓰고,<br />돈은 누가 내나요</h2>
+          <div class="qas">
+            <article class="qa glass light reveal"><b>처음에 쓰는 사람이 없으면요?</b><p>가입자가 없어도 첫날부터 쓸모가 있어요. 시민은 서울시 실시간 혼잡도와 오늘 밤 공연을 보고 갈 곳을 고르고, 사장님은 우리 골목 예상 인구와 밤 매출 추정을 보고 몇 시까지 열지 정해요. 가게는 달빛야장 상인회부터 찾아가고, 시민에게는 토스 미니앱으로 알릴 계획이에요.</p></article>
+            <article class="qa glass light reveal" style="--d:60ms"><b>운영비와 깜짝 쿠폰은 누가 내나요?</b><p>사장님 앱은 무료예요. 운영비는 구청·서울시에 구청마다 연 3,000만 원으로 제안해요. 2027년 예산안에 달빛야장 2기 10곳 105억 원이 올라가 있고, 이 화면으로 후보 골목을 고르고 골목별 밤 매출 변화를 볼 수 있어요. 깜짝 쿠폰 비용은 공연장·구단이 내도록 제안하고, 쓰인 쿠폰만 정산해요.</p></article>
+            <article class="qa glass light reveal" style="--d:120ms"><b>예약한 손님이 안 오면요?</b><p>사장님 화면에서 팀마다 안 왔을 때 남는 돈을 미리 볼 수 있어요. 예시 가게는 5명이 모두 오면 10,400원이 남고, 2명이 안 오면 12,600원 손해예요(한 사람 2만 3천 원, 밤 12시까지 열 때). 실제로 안 오는 비율은 아직 몰라서 시범 기간에 재 볼 계획이에요. ‘가고 싶어요’만 누른 사람은 남는 돈에 넣지 않아요.</p></article>
+            <article class="qa glass light reveal" style="--d:180ms"><b>사장님은 정말 저녁 7시에 정하나요?</b><p>아직 확인하지 못한 가정이에요. 손님이 마감 뒤 시간을 미리 예약할지도 시범에서 확인해야 해요. 그래서 사장님 화면의 ‘우리 가게 비용’에서 정하는 시각과 필요한 예약 팀 수를 직접 바꿀 수 있게 했어요.</p></article>
+            <article class="qa glass light reveal" style="--d:180ms"><b>네이버 지도·카카오맵과 뭐가 다른가요?</b><p>지도 앱은 가게가 정해 둔 영업시간을 보여 줘요. 골목예보는 그날 모인 손님 수요를 보고 사장님이 영업시간을 늘리게 하고, 늘어난 영업시간을 시민 지도에 바로 보여 줘요. 메뉴와 리뷰는 지도 앱으로 연결해요.</p></article>
+            <article class="qa glass light reveal" style="--d:240ms"><b>효과는 어떻게 확인하나요?</b><p>연장한 날 밤 카드 결제액을 지난주 같은 요일과 비교해요. 서울시가 달빛야장 시범 결과를 낼 때 쓴 방법이에요.</p></article>
+          </div>
+        </section>
+
+        <section class="chapter" id="effect" data-mode="night">
+          <p class="eyebrow"><span class="num">07</span>어디서 시작하나요</p>
+          <h2>첫 시범은 잠실새내,<br />다음은 밤 매출이 적은 상권</h2>
+          <div class="effects">
+            <article class="eff wide glass light reveal"><span>다음으로 제안할 상권 10곳 평균 · 저녁의 몇 %인지</span><b>밤 사람 <em class="p" id="tenPpl" data-to="88" data-suf="%">0</em> · 밤 매출 <em id="tenSal" data-to="20" data-suf="%">0</em></b><small id="firstAvg"></small></article>
+            <article class="eff glass light reveal" style="--d:60ms"><span>밤 외식 매출이 서울 중간 수준이 되면 한 곳당 늘어나는 금액</span><b>연 <em id="tenUp" data-to="19.9" data-dec="1" data-suf="억 원">0</em></b><small id="firstUp"></small></article>
+            <article class="eff glass light reveal" style="--d:120ms"><span>런던 야간 영업 구역 · 2023년</span><b>저녁 소비 최대 <em data-to="70" data-suf="%">0</em>↑</b><small>번화가 3곳에서 가게 65곳이 함께 늦게 연 사례예요. 가장 많이 늘어난 곳 기준이에요.</small></article>
+            <article class="eff wide glass light reveal"><span>상권 10곳과 계산 방법 · 서울시 상권분석서비스 2025년</span>
+              <table class="ten"><thead><tr><th scope="col">상권</th><th scope="col">밤 사람</th><th scope="col">밤 매출</th><th scope="col">늘어날 밤 외식 매출</th></tr></thead><tbody id="tenRows"></tbody></table>
+              <small id="tenRule"></small></article>
+          </div>
+          <div class="who3 reveal">
+            <div><b class="c-people">시민</b><span>밤에 갈 골목을 미리 정하고, 마감 뒤 예약은 10% 할인받아요</span></div>
+            <div><b class="c-sales">사장님</b><span>예약과 예상 매출을 보고 연장을 정해요. 무료예요</span></div>
+            <div><b class="c-gap">서울시·구청</b><span>달빛야장 후보 골목과 골목별 밤 매출 변화를 봐요</span></div>
+          </div>
+          <ol class="steps reveal">
+            <li><b>2027년 2월 계획</b><span>달빛야장 2기 공모에 후보 골목 지도 제공</span></li>
+            <li><b>2027년 4월 계획</b><span>잠실새내 먹자골목 30곳, 프로야구 개막에 맞춰 4주 시범<small>목표: 연장 참여 40%, 연장한 밤 카드 결제 10% 증가, 인구 예보 오차 20% 이내</small></span></li>
+            <li><b>2027년 하반기 계획</b><span>달빛야장 2기 상권으로 넓혀 운영</span></li>
+          </ol>
+          <div class="actions">
+            <a class="btn cta" href="?app=citizen&amp;mock=1&amp;intro=0">시민 앱 써 보기</a>
+            <a class="btn secondary glass light cta" href="?app=owner&amp;mock=1&amp;intro=0">사장님 앱 써 보기</a>
+          </div>
+        </section>
+
+        <section class="chapter appch" id="owner" data-mode="owner"><h2></h2><p class="lead"></p><div id="ownerBody"></div></section>
+        <section class="chapter appch" id="late" data-mode="late"><h2></h2><p class="lead"></p><div id="lateBody"></div></section>
+
+        <footer class="foot">
+          <div class="logo"><span class="lamp"></span>골목예보 <small>· 팀 한시간더</small></div>
+          <p>한 시간 더, 골목을 켭니다</p>
+          <p class="src">자료: 서울 열린데이터광장 상권분석(OA-15572·15568·15560·15577, 2025년), 실시간 도시데이터(OA-21285), 문화행사(OA-15486), 2025 외식업체 경영실태조사, 한경협 자영업자 조사(2025), 근로기준법 제56조, 2027년 최저임금 고시(고용노동부, 2026-08-05), 서울시 달빛야장 시범 결과(2026-12-15)와 2027년 예산안, 런던시청 NTEZ 보고서(2024), 그루폰 참여 사업자 조사(Dholakia, 2010). 추정은 상권 추정매출과 길단위인구로 계산. 가게·예약·쿠폰은 시범용 예시. 지도 © OpenFreeMap © OpenStreetMap</p>
+        </footer>
+      </div>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
